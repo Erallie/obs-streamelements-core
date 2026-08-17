@@ -75,6 +75,7 @@ public:
 
 private:
 	void UpdateCoords();
+	void ExpandCanvasVideoCompositionViewToFullWidth();
 
 	void ShutdownApiMessagehandler()
 	{

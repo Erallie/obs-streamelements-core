@@ -139,6 +139,28 @@ static void check_c10_no_duplicate_handler_setcurrentprofile()
 	}
 }
 
+// Canvas editor pages currently report a percentage-based preview width.
+// The native overlay should occupy the full available preview pane, while
+// overlays hosted by every other browser widget retain their requested size.
+static void check_canvas_preview_uses_full_available_width()
+{
+	auto src = slurp("streamelements/StreamElementsBrowserWidget.cpp");
+
+	std::regex scoped(R"(m_clientId\.rfind\(canvasWidgetIdPrefix,\s*0\))");
+	check(count_matches(src, scoped) >= 2,
+	      "canvas preview expansion must be scoped to canvas editor widget IDs");
+
+	std::regex fullWidth(
+		R"(setWidth\(std::max\(0,\s*width\(\)\s*-\s*(?:coords|rect)\.x\(\)\)\))");
+	check(count_matches(src, fullWidth) >= 2,
+	      "canvas preview must extend from its requested left edge to the browser's right edge on set and resize");
+
+	std::regex proportionalHeight(
+		R"(rect\.setHeight\(qRound\(double\(rect\.height\(\)\)\s*\*\s*scale\)\)\s*;)");
+	check(count_matches(src, proportionalHeight) >= 1,
+	      "canvas preview height must use the same expansion factor as its requested width");
+}
+
 int main()
 {
 	check_c2_video_encoder_template_match();
@@ -146,6 +168,7 @@ int main()
 	check_c5_cefparsejson_null_guarded();
 	check_c6_audio_encoder_bounds();
 	check_c10_no_duplicate_handler_setcurrentprofile();
+	check_canvas_preview_uses_full_available_width();
 
 	if (failures) {
 		std::fprintf(stderr, "%d source invariant(s) violated\n",

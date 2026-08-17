@@ -648,6 +648,26 @@ void StreamElementsBrowserWidget::UpdateCoords()
 
 	m_cefWidget->setGeometry(rect);
 	m_cefWidgetContainer->setGeometry(rect);
+
+	ExpandCanvasVideoCompositionViewToFullWidth();
+}
+
+void StreamElementsBrowserWidget::ExpandCanvasVideoCompositionViewToFullWidth()
+{
+	static constexpr char canvasWidgetIdPrefix[] =
+		"streamelements_selive_multistreaming_canvas_";
+
+	if (m_clientId.rfind(canvasWidgetIdPrefix, 0) != 0 ||
+	    !m_activeVideoCompositionViewWidgetContainer ||
+	    !m_activeVideoCompositionViewWidget)
+		return;
+
+	QRect coords = m_activeVideoCompositionViewWidgetContainer->geometry();
+	coords.setWidth(std::max(0, width() - coords.x()));
+
+	m_activeVideoCompositionViewWidgetContainer->setGeometry(coords);
+	m_activeVideoCompositionViewWidget->setGeometry(
+		QRect(0, 0, coords.width(), coords.height()));
 }
 
 void StreamElementsBrowserWidget::SetVideoCompositionView(
@@ -751,6 +771,21 @@ void StreamElementsBrowserWidget::DeserializeVideoCompositionView(
 
 	QRect rect(geometry->GetInt("left"), geometry->GetInt("top"),
 		   geometry->GetInt("width"), geometry->GetInt("height"));
+
+	static constexpr char canvasWidgetIdPrefix[] =
+		"streamelements_selive_multistreaming_canvas_";
+	if (m_clientId.rfind(canvasWidgetIdPrefix, 0) == 0) {
+		const int requestedWidth = rect.width();
+		const int availableWidth = std::max(0, width() - rect.x());
+
+		if (requestedWidth > 0) {
+			const double scale =
+				double(availableWidth) / double(requestedWidth);
+			rect.setHeight(qRound(double(rect.height()) * scale));
+		}
+
+		rect.setWidth(std::max(0, width() - rect.x()));
+	}
 
 	if (rect.width() <= 1)
 		return;
