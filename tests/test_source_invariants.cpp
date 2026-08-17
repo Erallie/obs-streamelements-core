@@ -139,6 +139,34 @@ static void check_c10_no_duplicate_handler_setcurrentprofile()
 	}
 }
 
+// Scoped storage backs persistent web-layer state, including custom canvas
+// definitions. Writes must be serialized and atomically replace the old file;
+// otherwise concurrent writes or a crash can leave malformed JSON behind.
+static void check_scoped_storage_writes_are_atomic()
+{
+	auto src = slurp("streamelements/StreamElementsConfig.cpp");
+	auto header = slurp("streamelements/StreamElementsConfig.hpp");
+
+	std::regex ignored(
+		R"(os_quick_write_utf8_file\s*\([^;]+;\s*return\s+true\s*;)");
+	check(count_matches(src, ignored) == 0,
+	      "scoped storage must not discard os_quick_write_utf8_file's result");
+
+	std::regex safeWrite(
+		R"(return\s+os_quick_write_utf8_file_safe\s*\(\s*path\.c_str\(\))");
+	check(count_matches(src, safeWrite) >= 1,
+	      "WriteScopedTextFile must atomically replace scoped-storage files");
+
+	std::regex mutexMember(R"(std::shared_mutex\s+m_scopedStorageMutex\s*;)");
+	check(count_matches(header, mutexMember) == 1,
+	      "StreamElementsConfig must own a scoped-storage mutex");
+
+	std::regex writeLock(
+		R"(WriteScopedTextFile[\s\S]{0,400}?std::unique_lock<[^>]+>\s+lock\s*\(\s*m_scopedStorageMutex\s*\))");
+	check(count_matches(src, writeLock) >= 1,
+	      "WriteScopedTextFile must serialize concurrent writes");
+}
+
 int main()
 {
 	check_c2_video_encoder_template_match();
@@ -146,6 +174,7 @@ int main()
 	check_c5_cefparsejson_null_guarded();
 	check_c6_audio_encoder_bounds();
 	check_c10_no_duplicate_handler_setcurrentprofile();
+	check_scoped_storage_writes_are_atomic();
 
 	if (failures) {
 		std::fprintf(stderr, "%d source invariant(s) violated\n",

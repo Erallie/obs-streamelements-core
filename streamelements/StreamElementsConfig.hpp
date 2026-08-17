@@ -323,6 +323,7 @@ public:
 private:
 	config_t* m_config = nullptr;
 	config_t *m_obsUserConfig = nullptr;
+	std::shared_mutex m_scopedStorageMutex;
 
 private:
 	static StreamElementsConfig* s_instance;

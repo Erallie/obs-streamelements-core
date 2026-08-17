@@ -173,6 +173,9 @@ bool StreamElementsConfig::ReadScopedTextFile(std::string scope,
 					      std::string filename,
 					      std::string &result)
 {
+	std::shared_lock<decltype(m_scopedStorageMutex)> lock(
+		m_scopedStorageMutex);
+
 	if (!isSecureFilename(filename))
 		return false;
 
@@ -204,6 +207,9 @@ bool StreamElementsConfig::WriteScopedTextFile(std::string scope,
 					       std::string filename,
 					       std::string content)
 {
+	std::unique_lock<decltype(m_scopedStorageMutex)> lock(
+		m_scopedStorageMutex);
+
 	if (!isSecureFilename(filename))
 		return false;
 
@@ -215,16 +221,18 @@ bool StreamElementsConfig::WriteScopedTextFile(std::string scope,
 
 	std::string path = root + "/" + filename;
 
-	os_quick_write_utf8_file(path.c_str(), content.c_str(), content.size(),
-				 true);
-
-	return true;
+	return os_quick_write_utf8_file_safe(path.c_str(), content.c_str(),
+					     content.size(), true, "tmp",
+					     "bak");
 }
 
 bool StreamElementsConfig::RemoveScopedFile(std::string scope,
 						std::string container,
 						std::string filename)
 {
+	std::unique_lock<decltype(m_scopedStorageMutex)> lock(
+		m_scopedStorageMutex);
+
 	if (!isSecureFilename(filename))
 		return false;
 
@@ -247,6 +255,9 @@ bool StreamElementsConfig::ReadScopedFilesList(std::string scope,
 					       std::string pattern,
 					       std::vector<std::string> &result)
 {
+	std::shared_lock<decltype(m_scopedStorageMutex)> lock(
+		m_scopedStorageMutex);
+
 	std::string root;
 	if (!GetScopedTextFileFolderPath(scope, container, root))
 		return false;
